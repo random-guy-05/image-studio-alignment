@@ -8,11 +8,10 @@ import cv2
 import numpy as np
 import pyautogui
 from scipy.optimize import linear_sum_assignment
-from platform_utils import activate_window, capture_fullscreen, get_largest_window
+from platform_utils import activate_window, capture_fullscreen, check_capture, get_largest_window
 
 PREDICTED_PATH = "predicted_positions.json"
 TARGETS_PATH = "targets.json"
-BLUE_CAPTURE = "/tmp/blues_full.png"
 BLUE_COUNT_TOLERANCE = 5
 
 
@@ -60,11 +59,8 @@ def main():
     expected_blue_count = row_count * col_count
 
     activate_window()
-    capture_fullscreen(BLUE_CAPTURE)
-    image = cv2.imread(BLUE_CAPTURE)
-    if image is None:
-        raise RuntimeError(f"Could not read {BLUE_CAPTURE}")
-
+    image = capture_fullscreen()
+    check_capture(image, (prediction_scale_x, prediction_scale_y))
     scale_x = image.shape[1] / pyautogui.size()[0]
     scale_y = image.shape[0] / pyautogui.size()[1]
     scale = (scale_x + scale_y) / 2

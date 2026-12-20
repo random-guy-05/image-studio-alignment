@@ -8,13 +8,12 @@ import cv2, numpy as np
 import math
 from collections import Counter, defaultdict
 import pyautogui
+from platform_utils import display_scale
 from scipy.signal import find_peaks
 
 full_img = cv2.imread("screenshots/dots.png")
-scale_x = 2.0 if full_img.shape[1] >= 2500 else 1.0
-scale_y = 2.0 if full_img.shape[0] >= 1500 else 1.0
-screen_w = round(full_img.shape[1] / scale_x)
-screen_h = round(full_img.shape[0] / scale_y)
+screen_w, screen_h = pyautogui.size()
+scale_x, scale_y = display_scale(full_img, (screen_w, screen_h))
 img = cv2.resize(full_img, (screen_w, screen_h), interpolation=cv2.INTER_AREA)
 H, W = img.shape[:2]
 hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)

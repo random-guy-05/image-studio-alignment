@@ -19,6 +19,12 @@ On macOS, allow Accessibility (and Input Monitoring, if asked) for your terminal
 
 Set `IMAGE_STUDIO_PYTHON` to the path of a supported interpreter if you have several Python installations. Help, initialization and cleanup run without installing automation dependencies.
 
+## Display and privacy
+
+Use an uncropped screenshot of the primary display. Keep the window and display scaling fixed through verification. If either changes, capture a fresh screenshot and repeat detection and preparation. The alignment step checks all coordinates against the prepared window before moving the pointer.
+
+Preparation and verification process live desktop captures in memory. Your original screenshot and detection overlay remain in the workspace. Check both for identifying details before sharing them.
+
 ## One-time setup
 
 1. Open the file in ImageStudio with the full grid visible.

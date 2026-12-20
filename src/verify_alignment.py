@@ -4,14 +4,12 @@ import argparse
 import json
 import math
 
-import cv2
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from prepare_targets import detect_blue_centers
-from platform_utils import capture_fullscreen, get_largest_window
+from platform_utils import capture_fullscreen, check_capture, get_largest_window
 
-BLUE_CAPTURE = "/tmp/verify_blues_full.png"
 REPORT_PATH = "verification.json"
 
 
@@ -19,6 +17,8 @@ def verify(tolerance=10):
     with open("predicted_positions.json") as f:
         prediction = json.load(f)
     targets = [tuple(point) for point in prediction["positions"]]
+    if not targets:
+        raise ValueError("No targets to verify. Run detect again.")
     scale_x, scale_y = prediction.get("scale", [1.0, 1.0])
     rect = prediction["rectangle"]
     pixel_rect = [round(rect[0] * scale_x), round(rect[1] * scale_y),
@@ -28,10 +28,8 @@ def verify(tolerance=10):
     except Exception as exc:
         raise RuntimeError("Open ImageStudio with the blue outlines visible before verifying") from exc
 
-    capture_fullscreen(BLUE_CAPTURE)
-    image = cv2.imread(BLUE_CAPTURE)
-    if image is None:
-        raise RuntimeError(f"Could not read {BLUE_CAPTURE}")
+    image = capture_fullscreen()
+    check_capture(image, (scale_x, scale_y))
     circles = detect_blue_centers(image, (scale_x + scale_y) / 2)
     blues = [
         (round(x / scale_x), round(y / scale_y))
