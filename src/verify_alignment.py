@@ -29,7 +29,7 @@ def verify(tolerance=10):
         raise RuntimeError("Open ImageStudio with the blue outlines visible before verifying") from exc
 
     image = capture_fullscreen()
-    check_capture(image, (scale_x, scale_y))
+    check_capture(image, prediction)
     circles = detect_blue_centers(image, (scale_x + scale_y) / 2)
     blues = [
         (round(x / scale_x), round(y / scale_y))

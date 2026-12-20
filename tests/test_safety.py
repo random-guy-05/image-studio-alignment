@@ -26,6 +26,11 @@ class SafetyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             desktop.display_scale(image, (1440, 900))
 
+    def test_resolution_change_at_same_scale_requires_redetection(self):
+        image = Mock(shape=(1080, 1920, 3))
+        with self.assertRaisesRegex(ValueError, "dimensions"):
+            desktop.check_capture(image, {"image_size": [3840, 2160], "scale": [1, 1]})
+
     def test_rejects_entire_batch_before_clicking(self):
         self.data["pairs"].append({"dot": [600, 60], "spot": [100, 100]})
         with self.assertRaises(SystemExit):

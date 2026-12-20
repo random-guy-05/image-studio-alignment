@@ -60,7 +60,7 @@ def main():
 
     activate_window()
     image = capture_fullscreen()
-    check_capture(image, (prediction_scale_x, prediction_scale_y))
+    check_capture(image, prediction)
     scale_x = image.shape[1] / pyautogui.size()[0]
     scale_y = image.shape[0] / pyautogui.size()[1]
     scale = (scale_x + scale_y) / 2

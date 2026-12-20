@@ -101,7 +101,11 @@ def display_scale(image, screen):
     return sx, sy
 
 
-def check_capture(image, expected):
+def check_capture(image, prediction):
+    size = prediction.get("image_size")
+    if size and list(image.shape[1::-1]) != list(size):
+        raise ValueError("Display dimensions changed. Capture a new screenshot and run detect again.")
+    expected = prediction.get("scale", [1.0, 1.0])
     actual = display_scale(image, pyautogui.size())
     if any(abs(a - b) > 0.01 for a, b in zip(actual, expected)):
         raise ValueError(
