@@ -20,7 +20,7 @@ def main():
     repairs = report["repairs"]
     if not repairs:
         print("Nothing to repair.")
-        return
+        return report
 
     output = {
         "bounds": report["bounds"],
@@ -32,8 +32,9 @@ def main():
         json.dump(output, f, indent=2)
     print(f"Repairing {len(repairs)} centers")
     subprocess.run([sys.executable, ALIGN_SCRIPT, "--targets", RESUME_TARGETS], check=True)
-    verify(args.tolerance)
+    return verify(args.tolerance)
 
 
 if __name__ == "__main__":
-    main()
+    result = main()
+    raise SystemExit(1 if result["misaligned_count"] or result["missing_count"] else 0)

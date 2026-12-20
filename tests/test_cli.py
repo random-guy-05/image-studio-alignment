@@ -1,0 +1,45 @@
+"""Exercise the workspace and command dispatch without a graphical session."""
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+CLI = Path(__file__).resolve().parents[1] / "src" / "image_studio.py"
+
+
+class WorkspaceTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.cli = self.root / CLI.name
+        self.cli.write_bytes(CLI.read_bytes())
+        self.assertEqual(self.call("init").returncode, 0)
+        self.image = self.root / "screenshots/dots.png"
+
+    def call(self, *args):
+        return subprocess.run([sys.executable, self.cli, *args], cwd=self.root,
+                              capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+    def test_clean_preserves_input(self):
+        self.image.write_bytes(b"sample")
+        report = self.root / "targets.json"
+        report.touch()
+        self.assertEqual(self.call("clean").returncode, 0)
+        self.assertEqual(self.image.read_bytes(), b"sample")
+        self.assertFalse(report.exists())
+
+    def test_verify_and_status_forward_exit_code(self):
+        self.assertIn("No screenshots", self.call("verify").stderr)
+        self.image.touch()
+        (self.root / "verify_alignment.py").write_text("raise SystemExit(7)")
+        for command in ["verify", "status"]:
+            self.assertEqual(self.call(command).returncode, 7)
+
+    def test_complete_uses_explicit_tolerance(self):
+        self.image.touch()
+        (self.root / "complete_alignment.py").write_text("import sys; print(sys.argv[1:])")
+        self.assertIn("2.5", self.call("complete", "--tolerance", "2.5").stdout)
+        for invalid in ["nan", "inf", "-1"]:
+            self.assertEqual(self.call("complete", "--tolerance", invalid).returncode, 2)

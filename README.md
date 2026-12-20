@@ -2,6 +2,8 @@
 
 Automates aligning ImageStudio's blue outline circles to their data dots. It detects the dot grid from a screenshot, pairs each outline with a target, drags it into place, then checks and repairs the result.
 
+[Installation](#install) · [Commands](#usage) · [Verification](#checking-a-run) · [Output files](#generated-files)
+
 ## Install
 
 Requires Node.js and Python 3.11–3.13 (pyautogui does not support 3.14 yet).
@@ -11,9 +13,11 @@ npm install -g github:random-guy-05/image-studio-alignment
 image-studio init
 ```
 
-The first run creates a Python virtual environment inside the package and installs `requirements.txt`.
+The first detection or alignment command creates a Python virtual environment inside the package and installs `requirements.txt`.
 
 On macOS, allow Accessibility (and Input Monitoring, if asked) for your terminal so pyautogui can move the mouse. On Windows, run the same commands from PowerShell.
+
+Set `IMAGE_STUDIO_PYTHON` to the path of a supported interpreter if you have several Python installations. Help, initialization and cleanup run without installing automation dependencies.
 
 ## One-time setup
 
@@ -34,7 +38,7 @@ image-studio run
 
 | Command | What it does |
 |---|---|
-| `image-studio run` | Detect, prepare, align, verify, then repair |
+| `image-studio run` | Detect, prepare, align, verify and repair flagged pairs |
 | `image-studio detect` | Find the target dot positions in `screenshots/dots.png` |
 | `image-studio prepare [--resume]` | Find the blue outlines and pair each with a target |
 | `image-studio align` | Drag each outline to its target |
@@ -43,6 +47,10 @@ image-studio run
 | `image-studio clean` | Delete generated files (keeps `screenshots/dots.png`) |
 
 Press Ctrl+C to stop at any point. To continue after an interruption, run `image-studio prepare --resume` and then `image-studio align`. Outlines that are already aligned are skipped.
+
+## Checking a run
+
+Use `image-studio verify --tolerance 5` to inspect the current alignment without moving the pointer. `status` uses five pixels. Both commands return a nonzero exit status if targets are missing or misaligned. Use `image-studio complete --tolerance 5` to retry flagged pairs. Keep the original screenshot and review the overlay before allowing any movement.
 
 ## Generated files
 
@@ -61,3 +69,5 @@ src/image_studio.py   command-line interface
 src/                  detection, pairing, alignment and verification steps
 scripts/              standalone installers (install.sh, install.ps1)
 ```
+
+Run `python3 -m unittest discover -s tests` to check the CLI without controlling the mouse.

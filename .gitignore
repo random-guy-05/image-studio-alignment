@@ -10,3 +10,10 @@ predicted_positions.json
 targets.json
 resume_targets.json
 verification.json
+
+# Local configuration and generated files
+.env
+.env.*
+!.env.example
+.pytest_cache/
+.ruff_cache/

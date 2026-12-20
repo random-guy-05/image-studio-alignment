@@ -15,13 +15,20 @@ def run(script, *args):
 
 
 def main():
+    def tolerance(value):
+        import math
+        pixels = float(value)
+        if not math.isfinite(pixels) or pixels < 0:
+            raise argparse.ArgumentTypeError("Use a finite, nonnegative pixel tolerance.")
+        return pixels
+
     parser = argparse.ArgumentParser(
-        prog="image_studio.py",
+        prog="image-studio",
         description="Detect, align, verify, and repair ImageStudio blue outlines.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    subparsers.add_parser("detect", help="Learn the 240 definitive blot centers")
+    subparsers.add_parser("detect", help="Detect target centers in the screenshot")
     subparsers.add_parser("init", help="Create a local screenshots workspace")
     subparsers.add_parser("clean", help="Remove generated workspace files")
     subparsers.add_parser("run", help="Run detect, prepare, align, and verify")
@@ -30,9 +37,9 @@ def main():
     align = subparsers.add_parser("align", help="Drag current blue centers to their targets")
     align.add_argument("--targets", default="targets.json", help="Target JSON file to use")
     verify = subparsers.add_parser("verify", help="Check every visible blue center")
-    verify.add_argument("--tolerance", type=float, default=5)
+    verify.add_argument("--tolerance", type=tolerance, default=5)
     complete = subparsers.add_parser("complete", help="Repair only verifier-reported misalignments")
-    complete.add_argument("--tolerance", type=float, default=5)
+    complete.add_argument("--tolerance", type=tolerance, default=5)
     subparsers.add_parser("status", help="Run verification and return its status")
 
     args = parser.parse_args()
@@ -67,40 +74,27 @@ def main():
         run("align.py")
         print()
         try:
-            tol = input("Alignment tolerance in px [5]: ").strip()
-            tolerance_px = int(tol) if tol else 5
-        except (EOFError, KeyboardInterrupt, ValueError):
-            tolerance_px = 5
-        try:
-            run("verify_alignment.py", "--tolerance", str(tolerance_px))
-        except subprocess.CalledProcessError:
-            pass
-        try:
-            run("complete_alignment.py", "--tolerance", str(tolerance_px))
-        except subprocess.CalledProcessError:
-            pass
+            tolerance_px = tolerance(input("Alignment tolerance in px [5]: ").strip() or "5")
+        except (EOFError, KeyboardInterrupt):
+            raise SystemExit("Verification cancelled.")
+        except (ValueError, argparse.ArgumentTypeError) as error:
+            parser.error(str(error))
+        # Completion performs a fresh verification before moving any outlines.
+        run("complete_alignment.py", "--tolerance", str(tolerance_px))
     elif args.command == "detect":
         run("grid_detect.py")
     elif args.command == "prepare":
-        run("prepare_targets.py", *( ["--resume"] if args.resume else [] ))
+        run("prepare_targets.py", *(["--resume"] if args.resume else []))
     elif args.command == "align":
         run("align.py", "--targets", args.targets)
     elif args.command in {"verify", "status"}:
-        try:
-            run("verify_alignment.py", "--tolerance", str(args.tolerance if args.command == "verify" else 5))
-        except subprocess.CalledProcessError:
-            pass
+        run("verify_alignment.py", "--tolerance", str(getattr(args, "tolerance", 5)))
     elif args.command == "complete":
-        try:
-            tol = input("Alignment tolerance in px [5]: ").strip()
-            tolerance_px = int(tol) if tol else 5
-        except (EOFError, KeyboardInterrupt, ValueError):
-            tolerance_px = 5
-        try:
-            run("complete_alignment.py", "--tolerance", str(tolerance_px))
-        except subprocess.CalledProcessError:
-            pass
+        run("complete_alignment.py", "--tolerance", str(args.tolerance))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(error.returncode) from None
