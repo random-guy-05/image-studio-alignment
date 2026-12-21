@@ -111,3 +111,4 @@ def check_capture(image, prediction):
         raise ValueError(
             "Display scale changed. Capture a new screenshot and run detect again."
         )
+    return actual

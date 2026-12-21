@@ -38,4 +38,4 @@ If the window moves or scaling changes, repeat the screenshot and detection step
 
 ## Tests
 
-With NumPy and OpenCV installed, run `python3 -m unittest discover -s tests` to check the CLI, grid detection and pointer safeguards without controlling the mouse.
+With NumPy, SciPy and OpenCV installed, run `python3 -m unittest discover -s tests` to check the CLI, grid detection and pointer safeguards without controlling the mouse.
