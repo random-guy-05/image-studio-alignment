@@ -53,14 +53,13 @@ def main():
     subparsers.add_parser("clean", help="Remove generated workspace files")
     workflow = subparsers.add_parser("run", help="Detect, align and verify")
     workflow.add_argument("--tolerance", type=tolerance, help="Pixel tolerance (otherwise prompted)")
-    prepare = subparsers.add_parser("prepare", help="Pair visible blue centers to definitive targets")
+    prepare = subparsers.add_parser("prepare", help="Match blue centers to targets")
     prepare.add_argument("--resume", action="store_true", help="Allow fewer visible outlines after a partial run")
     align = subparsers.add_parser("align", help="Drag current blue centers to their targets")
     align.add_argument("--targets", default="targets.json", help="Target JSON file to use")
-    verify = subparsers.add_parser("verify", help="Check every visible blue center")
-    complete = subparsers.add_parser("complete", help="Repair only verifier-reported misalignments")
-    status = subparsers.add_parser("status", help="Run verification and return its status")
-    for command in (align, verify, complete, status):
+    verify = subparsers.add_parser("verify", aliases=["status"], help="Check every visible blue center")
+    complete = subparsers.add_parser("complete", help="Retry misaligned outlines")
+    for command in (align, verify, complete):
         command.add_argument("--tolerance", type=tolerance, default=5)
 
     args = parser.parse_args()
