@@ -6,7 +6,7 @@ specific positions, not everywhere)."""
 import json
 import cv2, numpy as np
 import math
-from collections import Counter, defaultdict
+from rectangle import rectangle
 import pyautogui
 from platform_utils import display_scale
 from scipy.signal import find_peaks
@@ -18,74 +18,12 @@ img = cv2.resize(full_img, (screen_w, screen_h), interpolation=cv2.INTER_AREA)
 H, W = img.shape[:2]
 hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
 
-# Find rectangle (same as before)
-blue_mask = cv2.inRange(hsv, np.array((100, 120, 100)), np.array((130, 255, 255)))
-h_mask = np.zeros_like(blue_mask)
-for y in range(H):
-    row = blue_mask[y] > 0
-    if not row.any(): continue
-    padded = np.concatenate(([False], row, [False]))
-    diffs = np.diff(padded.astype(int))
-    starts = np.where(diffs == 1)[0]; ends = np.where(diffs == -1)[0]
-    for s, e in zip(starts, ends):
-        if e - s > 200: h_mask[y, s:e] = 255
-v_mask = np.zeros_like(blue_mask)
-for x in range(W):
-    col = blue_mask[:, x] > 0
-    if not col.any(): continue
-    padded = np.concatenate(([False], col, [False]))
-    diffs = np.diff(padded.astype(int))
-    starts = np.where(diffs == 1)[0]; ends = np.where(diffs == -1)[0]
-    for s, e in zip(starts, ends):
-        if e - s > 100: v_mask[s:e, x] = 255
-corners = cv2.bitwise_and(h_mask, v_mask)
-EDGE_EXCLUDE = 100
-ys, xs = np.where(corners > 0)
-clusters = defaultdict(list)
-for y, x in zip(ys, xs):
-    if x < EDGE_EXCLUDE or x > W - EDGE_EXCLUDE: continue
-    if y < EDGE_EXCLUDE or y > H - EDGE_EXCLUDE: continue
-    clusters[(y//20, x//20)].append((y, x))
-centers = []
-for key, pts in clusters.items():
-    cy = sum(p[0] for p in pts) / len(pts)
-    cx = sum(p[1] for p in pts) / len(pts)
-    centers.append((cx, cy))
-rect_left = int(min(c[0] for c in centers))
-rect_right = int(max(c[0] for c in centers))
-rect_top = int(min(c[1] for c in centers))
-rect_bot = int(max(c[1] for c in centers))
-if rect_right - rect_left < 100 or rect_bot - rect_top < 100:
-    full_hsv = cv2.cvtColor(full_img, cv2.COLOR_BGR2HSV)
-    full_blue = cv2.inRange(full_hsv, np.array((100, 120, 100)), np.array((130, 255, 255)))
-    full_h = np.zeros_like(full_blue)
-    for y in range(full_blue.shape[0]):
-        row = full_blue[y] > 0
-        padded = np.concatenate(([False], row, [False]))
-        diffs = np.diff(padded.astype(int))
-        starts = np.where(diffs == 1)[0]; ends = np.where(diffs == -1)[0]
-        for start, end in zip(starts, ends):
-            if end - start > 200 * scale_x:
-                full_h[y, start:end] = 255
-    full_v = np.zeros_like(full_blue)
-    for x in range(full_blue.shape[1]):
-        col = full_blue[:, x] > 0
-        padded = np.concatenate(([False], col, [False]))
-        diffs = np.diff(padded.astype(int))
-        starts = np.where(diffs == 1)[0]; ends = np.where(diffs == -1)[0]
-        for start, end in zip(starts, ends):
-            if end - start > 100 * scale_y:
-                full_v[start:end, x] = 255
-    full_ys, full_xs = np.where(cv2.bitwise_and(full_h, full_v) > 0)
-    full_clusters = defaultdict(list)
-    for y, x in zip(full_ys, full_xs):
-        full_clusters[(y // round(20 * scale_y), x // round(20 * scale_x))].append((y, x))
-    full_centers = [(sum(p[1] for p in points) / len(points), sum(p[0] for p in points) / len(points))
-                    for points in full_clusters.values()]
-    rect_left = round(min(c[0] for c in full_centers) / scale_x)
-    rect_right = round(max(c[0] for c in full_centers) / scale_x)
-    rect_top = round(min(c[1] for c in full_centers) / scale_y)
-    rect_bot = round(max(c[1] for c in full_centers) / scale_y)
+bounds = rectangle(hsv, margin=100)
+if bounds is None:
+    bounds = rectangle(cv2.cvtColor(full_img, cv2.COLOR_BGR2HSV), scale_x, scale_y)
+if bounds is None:
+    raise SystemExit("No complete blue rectangle found. Check the screenshot and grid outline.")
+rect_left, rect_top, rect_right, rect_bot = bounds
 print(f"Rectangle: x=[{rect_left},{rect_right}]  y=[{rect_top},{rect_bot}]  ({rect_right-rect_left}x{rect_bot-rect_top})")
 
 # Get dark pixels inside the rectangle.
@@ -215,6 +153,8 @@ for cx in column_x:
 y_profile = np.maximum(y_profile - cv2.GaussianBlur(y_profile.reshape(-1, 1), (0, 0), 10).ravel(), 0)
 y_peaks, _ = find_peaks(y_profile, distance=15, prominence=80, height=80)
 row_y = [int(p + rect_top) for p in y_peaks]
+if len(row_y) < min(2, ROW_COUNT):
+    raise SystemExit("Too few row peaks to estimate the grid spacing.")
 while len(row_y) < ROW_COUNT:
     gaps = [(row_y[i + 1] - row_y[i], i) for i in range(len(row_y) - 1)]
     _, index = max(gaps)

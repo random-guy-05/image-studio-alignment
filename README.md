@@ -76,4 +76,4 @@ src/                  detection, pairing, alignment and verification steps
 scripts/              standalone installers (install.sh, install.ps1)
 ```
 
-Run `python3 -m unittest discover -s tests` to check the CLI without controlling the mouse.
+With NumPy and OpenCV installed, run `python3 -m unittest discover -s tests` to check the CLI, grid detection and pointer safeguards without controlling the mouse.

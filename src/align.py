@@ -17,8 +17,8 @@ pyautogui.MINIMUM_DURATION = 0
 
 PIXELS_PER_SECOND = 500
 MIN_DRAG = 0.10
-CLICK_INTERVAL = 0.08  # faster double-click gap
-BEFORE_DRAG_DELAY = 0.20  # intentional pause: after click(s), before drag
+CLICK_INTERVAL = 0.08
+BEFORE_DRAG_DELAY = 0.20
 
 CORNER_PAD = 10
 
@@ -44,31 +44,22 @@ def check_targets(data):
 
 
 def select_and_drag(dot, spot, rectangle):
-    RECT_X1, RECT_Y1, RECT_X2, RECT_Y2 = rectangle
+    left, top, right, bottom = rectangle
     fx, fy = dot
     tx, ty = spot
     dist = math.hypot(tx - fx, ty - fy)
     duration = max(MIN_DRAG, dist / PIXELS_PER_SECOND)
 
-    # STRICT rectangle check
-    if RECT_X1 is not None:
-        for name, (x, y) in [("dot", (fx, fy)), ("spot", (tx, ty))]:
-            if not (
-                RECT_X1 + CORNER_PAD <= x <= RECT_X2 - CORNER_PAD
-                and RECT_Y1 + CORNER_PAD <= y <= RECT_Y2 - CORNER_PAD
-            ):
-                print(
-                    f"    SKIP: {name} ({x},{y}) too close to rectangle border",
-                    flush=True,
-                )
-                return False
+    for name, (x, y) in (("dot", dot), ("spot", spot)):
+        if min(x - left, right - x, y - top, bottom - y) < CORNER_PAD:
+            print(f"Skipping {name} at ({x}, {y}) near the border", flush=True)
+            return False
 
     pyautogui.moveTo(fx, fy)
     pyautogui.click()
     time.sleep(CLICK_INTERVAL)
     pyautogui.click()
 
-    # only delay requested: after click(s), before drag
     time.sleep(BEFORE_DRAG_DELAY)
 
     pyautogui.dragTo(tx, ty, duration=duration, button="left", mouseDownUp=True)
@@ -82,7 +73,6 @@ def main():
     parser.add_argument("--targets", default="targets.json")
     parser.add_argument("--tolerance", type=float, default=5)
     args = parser.parse_args()
-    aligned_tolerance = args.tolerance
     with open(args.targets) as f:
         data = json.load(f)
     pairs = data["pairs"]
@@ -96,7 +86,7 @@ def main():
         spot = p["spot"][:2]
         t0 = time.time()
         dist = math.hypot(spot[0] - dot[0], spot[1] - dot[1])
-        if dist <= aligned_tolerance:
+        if dist <= args.tolerance:
             print(
                 f"  pair {i + 1}/{len(pairs)}  dist={dist:.0f}pt  [already aligned]",
                 flush=True,
