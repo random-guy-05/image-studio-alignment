@@ -1,8 +1,6 @@
 # ImageStudio Alignment
 
-Automates aligning ImageStudio's blue outline circles to their data dots. It detects the dot grid from a screenshot, pairs each outline with a target, drags it into place, then checks and repairs the result.
-
-[Installation](#install) · [Commands](#usage) · [Verification](#checking-a-run) · [Output files](#generated-files)
+Align the blue circles in ImageStudio with their dots. The program detects the grid from a screenshot, previews the matches and moves the mouse to drag each circle into place.
 
 ## Install
 
@@ -32,15 +30,13 @@ Preparation and verification process live desktop captures in memory. Your origi
 3. Take a full-screen screenshot and save it as `screenshots/dots.png`.
 4. Show the blue outlines again.
 
-The screenshot must not contain any blue outlines.
-
 ## Usage
 
 ```bash
 image-studio run
 ```
 
-`run` executes every step in order and asks you three things: the grid size (default 10×24), whether to continue after you review the detection overlay, and the pixel tolerance (default 5). The same tolerance applies to the first drag, verification and repairs. Use `image-studio run --tolerance 2.5` to set it before detection.
+The default grid is 10 × 24 with a five-pixel tolerance. Check the overlay before approving any movement. To change the tolerance for the entire run, use `image-studio run --tolerance 2.5`.
 
 | Command | What it does |
 |---|---|
@@ -56,7 +52,7 @@ Press Ctrl+C to stop at any point. To continue after an interruption, run `image
 
 ## Checking a run
 
-Use `image-studio verify --tolerance 5` to inspect the current alignment without moving the pointer. `align`, `verify`, `status` and `complete` accept `--tolerance` and default to five pixels. Both commands return a nonzero exit status if targets are missing or misaligned. Use `image-studio complete --tolerance 5` to retry flagged pairs. Keep the original screenshot and review the overlay before allowing any movement.
+Run `image-studio verify` to inspect the current alignment without moving the mouse. Use `image-studio complete` to retry flagged pairs. If you set a custom tolerance, pass the same `--tolerance` value to both commands.
 
 ## Generated files
 
@@ -67,13 +63,6 @@ Use `image-studio verify --tolerance 5` to inspect the current alignment without
 | `targets.json` | Current outline-to-target pairs |
 | `verification.json` | Aligned, misaligned, missing and overlapping outlines |
 
-## Layout
-
-```
-bin/image-studio.js   npm entry point; manages the Python environment
-src/image_studio.py   command-line interface
-src/                  detection, pairing, alignment and verification steps
-scripts/              standalone installers (install.sh, install.ps1)
-```
+## Tests
 
 With NumPy and OpenCV installed, run `python3 -m unittest discover -s tests` to check the CLI, grid detection and pointer safeguards without controlling the mouse.
