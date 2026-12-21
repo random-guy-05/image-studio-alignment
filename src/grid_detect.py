@@ -1,15 +1,16 @@
-"""Detect the GRID structure of the data dots.
-Cytokine arrays are printed in a regular grid. If we find the grid spacing,
-we can predict every dot position and just check if a dot exists there.
-This eliminates false positives (gaps) and finds faint dots (we look at
-specific positions, not everywhere)."""
+"""Locate the blot grid and draw predicted centers on the input screenshot."""
+
 import json
-import cv2, numpy as np
 import math
-from rectangle import rectangle
+
+import cv2
+import numpy as np
 import pyautogui
-from platform_utils import display_scale
 from scipy.signal import find_peaks
+
+from grid_fit import fit_grid
+from platform_utils import display_scale
+from rectangle import rectangle
 
 full_img = cv2.imread("screenshots/dots.png")
 screen_w, screen_h = pyautogui.size()
@@ -24,25 +25,16 @@ if bounds is None:
 if bounds is None:
     raise SystemExit("No complete blue rectangle found. Check the screenshot and grid outline.")
 rect_left, rect_top, rect_right, rect_bot = bounds
-print(f"Rectangle: x=[{rect_left},{rect_right}]  y=[{rect_top},{rect_bot}]  ({rect_right-rect_left}x{rect_bot-rect_top})")
+print(
+    f"Rectangle: x=[{rect_left},{rect_right}]  y=[{rect_top},{rect_bot}]  ({rect_right - rect_left}x{rect_bot - rect_top})"
+)
 
-# Get dark pixels inside the rectangle.
-# Use a slightly broader mask for circle proposal, then strict center checks
-# to avoid false positives.
 data_mask = cv2.inRange(hsv, np.array((0, 0, 0)), np.array((180, 50, 215)))
-data_mask[:rect_top, :] = 0; data_mask[rect_bot:, :] = 0
-data_mask[:, :rect_left] = 0; data_mask[:, rect_right:] = 0
+data_mask[:rect_top, :] = 0
+data_mask[rect_bot:, :] = 0
+data_mask[:, :rect_left] = 0
+data_mask[:, rect_right:] = 0
 
-strict_mask = cv2.inRange(hsv, np.array((0, 0, 0)), np.array((180, 60, 190)))
-strict_mask[:rect_top, :] = 0; strict_mask[rect_bot:, :] = 0
-strict_mask[:, :rect_left] = 0; strict_mask[:, rect_right:] = 0
-
-# Also build a broad mask for checking grid positions (catches faint dots)
-broad_mask = cv2.inRange(hsv, np.array((0, 0, 0)), np.array((180, 80, 250)))
-broad_mask[:rect_top, :] = 0; broad_mask[rect_bot:, :] = 0
-broad_mask[:, :rect_left] = 0; broad_mask[:, rect_right:] = 0
-
-# Find blobs with HoughCircles (conservative: no false positives, FN acceptable)
 blurred = cv2.GaussianBlur(data_mask, (5, 5), 1)
 circles = cv2.HoughCircles(
     blurred,
@@ -82,8 +74,10 @@ print(f"Hough blobs inside rectangle (strict): {len(blobs)}")
 # than in a circle fit. Only recenter compact black components; pale dots and
 # large/ambiguous dark regions are left unchanged.
 black_mask = cv2.inRange(hsv, np.array((0, 0, 0)), np.array((180, 50, 100)))
-black_mask[:rect_top, :] = 0; black_mask[rect_bot:, :] = 0
-black_mask[:, :rect_left] = 0; black_mask[:, rect_right:] = 0
+black_mask[:rect_top, :] = 0
+black_mask[rect_bot:, :] = 0
+black_mask[:, :rect_left] = 0
+black_mask[:, rect_right:] = 0
 black_count, black_labels, black_stats, black_centers = cv2.connectedComponentsWithStats(black_mask, 8)
 black_components = []
 black_est_spacing = (rect_bot - rect_top) / 10  # rough before prompt
@@ -98,10 +92,15 @@ black_refined = 0
 refined_blobs = []
 black_search = max(12, round(black_est_spacing * 0.45))
 for cx, cy, area in blobs:
-    candidates = [component for component in black_components
-                  if math.hypot(component[0] - cx, component[1] - cy) <= black_search]
+    candidates = [
+        component
+        for component in black_components
+        if math.hypot(component[0] - cx, component[1] - cy) <= black_search
+    ]
     if candidates:
-        bx, by, _, black_area = min(candidates, key=lambda component: math.hypot(component[0] - cx, component[1] - cy))
+        bx, by, _, black_area = min(
+            candidates, key=lambda component: math.hypot(component[0] - cx, component[1] - cy)
+        )
         # Refine: weighted centroid of darkest pixels around the component center.
         r = max(3, round(black_est_spacing * 0.15))
         y0, y1 = max(0, int(by) - r), min(img.shape[0], int(by) + r + 1)
@@ -119,7 +118,6 @@ for cx, cy, area in blobs:
 blobs = refined_blobs
 print(f"Black-component center corrections: {black_refined}")
 
-# Prompt user for grid dimensions.
 default_rows = 10
 default_cols = 24
 print(f"Grid layout (default {default_rows}x{default_cols}):")
@@ -149,7 +147,7 @@ print(f"Column gaps: {[column_x[i + 1] - column_x[i] for i in range(len(column_x
 
 y_profile = np.zeros(rect_bot - rect_top, dtype=float)
 for cx in column_x:
-    y_profile += darkness[rect_top:rect_bot, max(0, cx - 5):min(W, cx + 6)].sum(axis=1)
+    y_profile += darkness[rect_top:rect_bot, max(0, cx - 5) : min(W, cx + 6)].sum(axis=1)
 y_profile = np.maximum(y_profile - cv2.GaussianBlur(y_profile.reshape(-1, 1), (0, 0), 10).ravel(), 0)
 y_peaks, _ = find_peaks(y_profile, distance=15, prominence=80, height=80)
 row_y = [int(p + rect_top) for p in y_peaks]
@@ -165,57 +163,24 @@ if len(row_y) > ROW_COUNT:
 print(f"\nRows: {row_y}")
 print(f"Row gaps: {[row_y[i + 1] - row_y[i] for i in range(len(row_y) - 1)]}")
 
-def fit_grid(anchors):
-    stable_slopes = []
-    for cy in row_y:
-        row_anchors = [(b[0], b[1]) for b in anchors if abs(b[1] - cy) <= 10]
-        if len(row_anchors) >= 5:
-            anchor_x = np.array([p[0] for p in row_anchors], dtype=float)
-            anchor_y = np.array([p[1] for p in row_anchors], dtype=float)
-            stable_slopes.append(np.polyfit(anchor_x, anchor_y, 1)[0])
-    default_slope = float(np.median(stable_slopes)) if stable_slopes else 0.0
-
-    positions = []
-    for cy in row_y:
-        row_anchors = [(b[0], b[1]) for b in anchors if abs(b[1] - cy) <= 10]
-        residuals = []
-        for bx, _ in row_anchors:
-            nearest = min(column_x, key=lambda x: abs(x - bx))
-            if abs(nearest - bx) <= 12:
-                residuals.append(bx - nearest)
-        offset = int(round(float(np.median(residuals)))) if residuals else 0
-        row_columns = [x + offset for x in column_x]
-        if len(row_anchors) >= 5:
-            anchor_x = np.array([p[0] for p in row_anchors], dtype=float)
-            anchor_y = np.array([p[1] for p in row_anchors], dtype=float)
-            y_slope, y_intercept = np.polyfit(anchor_x, anchor_y, 1)
-        else:
-            y_slope = default_slope
-            y_intercept = float(cy) - y_slope * float(np.median(row_columns))
-        positions.extend(
-            (x, int(round(y_intercept + y_slope * x)))
-            for x in row_columns
-        )
-        print(f"  row y={cy}: anchors={len(row_anchors)} x_offset={offset} y_slope={y_slope * 1000:.1f}/1000px")
-    return positions
-
-
 # Reject Hough candidates that do not land near the first structural model.
-# This keeps the overlay and refit anchor set false-positive conservative.
-initial_model = fit_grid(blobs)
-anchor_distances = np.array([
-    min(math.hypot(b[0] - x, b[1] - y) for x, y in initial_model)
-    for b in blobs
-])
+initial_model = fit_grid(blobs, row_y, column_x)
+anchor_distances = np.array(
+    [min(math.hypot(b[0] - x, b[1] - y) for x, y in initial_model) for b in blobs]
+)
 distance_median = float(np.median(anchor_distances))
 distance_mad = float(np.median(np.abs(anchor_distances - distance_median)))
 robust_sigma = max(0.5, 1.4826 * distance_mad)
 anchor_cutoff = max(6.0, distance_median + 3.0 * robust_sigma)
 blobs = [b for b, distance in zip(blobs, anchor_distances) if distance <= anchor_cutoff]
-print(f"Anchor residuals: median={distance_median:.1f}px MAD={distance_mad:.1f}px cutoff={anchor_cutoff:.1f}px")
-print(f"Certain anchors after structural filter: {len(blobs)} (removed {len(anchor_distances) - len(blobs)})")
+print(
+    f"Anchor residuals: median={distance_median:.1f}px MAD={distance_mad:.1f}px cutoff={anchor_cutoff:.1f}px"
+)
+print(
+    f"Certain anchors after structural filter: {len(blobs)} (removed {len(anchor_distances) - len(blobs)})"
+)
 
-predicted = fit_grid(blobs)
+predicted = fit_grid(blobs, row_y, column_x)
 
 modeled = predicted
 predicted = list(modeled)
@@ -234,7 +199,7 @@ candidate_matches = sorted(
 )
 used_positions = set()
 used_anchors = set()
-for distance, position_index, anchor_index in candidate_matches:
+for _, position_index, anchor_index in candidate_matches:
     if position_index in used_positions or anchor_index in used_anchors:
         continue
     bx, by, _ = blobs[anchor_index]
@@ -242,14 +207,14 @@ for distance, position_index, anchor_index in candidate_matches:
     used_positions.add(position_index)
     used_anchors.add(anchor_index)
 
-# Refine only model-only positions when the local blot is strong enough to be
-# trusted. Pale positions remain exactly at the Hough-derived model center.
-# Use weighted centroid instead of argmax — finds center of dark mass, not edge.
+# Keep the fitted position for faint spots where a centroid would follow noise.
 refine_radius = max(6, round(6 * max(1.0, W / 1920)))
 anchor_strengths = []
 for bx, by, _ in blobs:
-    patch = darkness[max(0, by - refine_radius):min(H, by + refine_radius + 1),
-                     max(0, bx - refine_radius):min(W, bx + refine_radius + 1)]
+    patch = darkness[
+        max(0, by - refine_radius) : min(H, by + refine_radius + 1),
+        max(0, bx - refine_radius) : min(W, bx + refine_radius + 1),
+    ]
     anchor_strengths.append(float(patch.max()))
 refine_cutoff = float(np.percentile(anchor_strengths, 30)) if anchor_strengths else float("inf")
 refined_positions = 0
@@ -264,7 +229,6 @@ for position_index, (px, py) in enumerate(predicted):
     peak_strength = float(patch.max())
     if peak_strength < refine_cutoff:
         continue
-    # Weighted centroid finds the true center, not the darkest edge pixel.
     total = patch.sum()
     if total > 0:
         yy_grid, xx_grid = np.mgrid[y0:y1, x0:x1]
@@ -273,26 +237,34 @@ for position_index, (px, py) in enumerate(predicted):
         predicted[position_index] = (refined_x, refined_y)
         refined_positions += 1
 
-print(f"Hough-anchored centers: {len(used_positions)}; model-only centers: {len(predicted) - len(used_positions)}")
-print(f"Conditional center refinement: {refined_positions} positions; confidence cutoff={refine_cutoff:.1f}")
+print(
+    f"Hough-anchored centers: {len(used_positions)}; model-only centers: {len(predicted) - len(used_positions)}"
+)
+print(
+    f"Conditional center refinement: {refined_positions} positions; confidence cutoff={refine_cutoff:.1f}"
+)
 print(f"Predicted positions: {len(predicted)} ({COL_COUNT} columns x {ROW_COUNT} rows)")
 
 with open("predicted_positions.json", "w") as f:
-    json.dump({
-        "rectangle": [rect_left, rect_top, rect_right, rect_bot],
-        "positions": [[int(x), int(y)] for x, y in predicted],
-        "rows": row_y,
-        "columns": column_x,
-        "image_size": [int(full_img.shape[1]), int(full_img.shape[0])],
-        "scale": [scale_x, scale_y],
-    }, f, indent=2)
+    json.dump(
+        {
+            "rectangle": [rect_left, rect_top, rect_right, rect_bot],
+            "positions": [[int(x), int(y)] for x, y in predicted],
+            "rows": row_y,
+            "columns": column_x,
+            "image_size": [int(full_img.shape[1]), int(full_img.shape[0])],
+            "scale": [scale_x, scale_y],
+        },
+        f,
+        indent=2,
+    )
 print("Saved: predicted_positions.json")
 
 # Overlay only centers on the plain blot screenshot.
 img_out = full_img.copy()
 for x, y in predicted:
     cv2.circle(img_out, (round(x * scale_x), round(y * scale_y)), round(5 * scale_x), (0, 255, 0), 2)
-for x, y, area in blobs:
+for x, y, _ in blobs:
     center = (round(x * scale_x), round(y * scale_y))
     cv2.circle(img_out, center, round(9 * scale_x), (0, 0, 255), 2)
     cv2.drawMarker(img_out, center, (0, 255, 255), cv2.MARKER_CROSS, round(12 * scale_x), 2)
