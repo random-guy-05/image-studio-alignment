@@ -18,7 +18,7 @@ def long_runs(mask, minimum):
     return result
 
 
-def rectangle(hsv, scale_x=1, scale_y=1, margin=0):
+def find_grid_bounds(hsv, scale_x=1, scale_y=1, margin=0):
     blue = cv2.inRange(hsv, (100, 120, 100), (130, 255, 255)) > 0
     horizontal = long_runs(blue, 200 * scale_x)
     vertical = long_runs(blue.T, 100 * scale_y).T

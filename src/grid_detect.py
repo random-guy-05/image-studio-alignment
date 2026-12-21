@@ -10,7 +10,7 @@ from scipy.signal import find_peaks
 
 from grid_fit import fit_grid
 from platform_utils import display_scale
-from rectangle import rectangle
+from grid_bounds import find_grid_bounds
 
 full_img = cv2.imread("screenshots/dots.png")
 screen_w, screen_h = pyautogui.size()
@@ -19,9 +19,9 @@ img = cv2.resize(full_img, (screen_w, screen_h), interpolation=cv2.INTER_AREA)
 H, W = img.shape[:2]
 hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
 
-bounds = rectangle(hsv, margin=100)
+bounds = find_grid_bounds(hsv, margin=100)
 if bounds is None:
-    bounds = rectangle(cv2.cvtColor(full_img, cv2.COLOR_BGR2HSV), scale_x, scale_y)
+    bounds = find_grid_bounds(cv2.cvtColor(full_img, cv2.COLOR_BGR2HSV), scale_x, scale_y)
 if bounds is None:
     raise SystemExit("No complete blue rectangle found. Check the screenshot and grid outline.")
 rect_left, rect_top, rect_right, rect_bot = bounds
