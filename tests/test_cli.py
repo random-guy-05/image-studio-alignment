@@ -1,4 +1,5 @@
 """Exercise the workspace and command dispatch without a graphical session."""
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -43,3 +44,37 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("2.5", self.call("complete", "--tolerance", "2.5").stdout)
         for invalid in ["nan", "inf", "-1"]:
             self.assertEqual(self.call("complete", "--tolerance", invalid).returncode, 2)
+
+    def test_workflow_uses_one_tolerance_before_any_mouse_movement(self):
+        self.image.touch()
+        for name in ("grid_detect", "prepare_targets", "align", "complete_alignment"):
+            (self.root / (name + ".py")).write_text(
+                f"import sys; print('{name}', *sys.argv[1:])"
+            )
+        def workflow(response):
+            return subprocess.run(
+                [sys.executable, self.cli, "run"], cwd=self.root,
+                input=response, capture_output=True, text=True,
+            )
+
+        invalid = workflow("y\nnan\n")
+        self.assertNotEqual(invalid.returncode, 0)
+        self.assertNotIn("prepare_targets", invalid.stdout)
+        valid = workflow("y\n2.5\n")
+        self.assertEqual(valid.returncode, 0, valid.stderr)
+        self.assertIn("align --tolerance 2.5", valid.stdout)
+        self.assertIn("complete_alignment --tolerance 2.5", valid.stdout)
+
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the launcher")
+    def test_subcommand_help_needs_no_virtualenv(self):
+        (self.root / "bin").mkdir()
+        (self.root / "src").mkdir()
+        launcher = self.root / "bin/image-studio.js"
+        shutil.copy(CLI.parents[1] / "bin/image-studio.js", launcher)
+        shutil.copy(self.cli, self.root / "src")
+        result = subprocess.run(["node", launcher, "run", "--help"], cwd=self.root,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--tolerance", result.stdout)
+        self.assertFalse((self.root / ".venv").exists())

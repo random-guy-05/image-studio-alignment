@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Friendly command-line entry point for the ImageStudio workflow."""
+"""Run ImageStudio grid detection, alignment and verification."""
 import argparse
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -14,14 +15,33 @@ def run(script, *args):
     subprocess.run(command, cwd=WORKDIR, check=True)
 
 
-def main():
-    def tolerance(value):
-        import math
-        pixels = float(value)
-        if not math.isfinite(pixels) or pixels < 0:
-            raise argparse.ArgumentTypeError("Use a finite, nonnegative pixel tolerance.")
-        return pixels
+def tolerance(value):
+    pixels = float(value)
+    if not math.isfinite(pixels) or pixels < 0:
+        raise argparse.ArgumentTypeError("Use a finite, nonnegative pixel tolerance.")
+    return pixels
 
+
+def align_grid(pixels):
+    run("grid_detect.py")
+    try:
+        response = input("Proceed with alignment? (y/n) [y]: ").strip().lower()
+        if response not in ("", "y", "yes"):
+            print("Aborted. Review screenshots/detected_overlay.png")
+            return
+        if pixels is None:
+            pixels = tolerance(input("Alignment tolerance in px [5]: ").strip() or "5")
+    except (EOFError, KeyboardInterrupt):
+        raise SystemExit("Alignment cancelled.") from None
+    except (ValueError, argparse.ArgumentTypeError) as error:
+        raise SystemExit(f"Invalid tolerance. {error}") from None
+
+    run("prepare_targets.py")
+    run("align.py", "--tolerance", str(pixels))
+    run("complete_alignment.py", "--tolerance", str(pixels))
+
+
+def main():
     parser = argparse.ArgumentParser(
         prog="image-studio",
         description="Detect, align, verify, and repair ImageStudio blue outlines.",
@@ -31,16 +51,17 @@ def main():
     subparsers.add_parser("detect", help="Detect target centers in the screenshot")
     subparsers.add_parser("init", help="Create a local screenshots workspace")
     subparsers.add_parser("clean", help="Remove generated workspace files")
-    subparsers.add_parser("run", help="Run detect, prepare, align, and verify")
+    workflow = subparsers.add_parser("run", help="Detect, align and verify")
+    workflow.add_argument("--tolerance", type=tolerance, help="Pixel tolerance (otherwise prompted)")
     prepare = subparsers.add_parser("prepare", help="Pair visible blue centers to definitive targets")
     prepare.add_argument("--resume", action="store_true", help="Allow fewer visible outlines after a partial run")
     align = subparsers.add_parser("align", help="Drag current blue centers to their targets")
     align.add_argument("--targets", default="targets.json", help="Target JSON file to use")
     verify = subparsers.add_parser("verify", help="Check every visible blue center")
-    verify.add_argument("--tolerance", type=tolerance, default=5)
     complete = subparsers.add_parser("complete", help="Repair only verifier-reported misalignments")
-    complete.add_argument("--tolerance", type=tolerance, default=5)
-    subparsers.add_parser("status", help="Run verification and return its status")
+    status = subparsers.add_parser("status", help="Run verification and return its status")
+    for command in (align, verify, complete, status):
+        command.add_argument("--tolerance", type=tolerance, default=5)
 
     args = parser.parse_args()
     if args.command == "init":
@@ -55,40 +76,20 @@ def main():
             if p.exists():
                 p.unlink()
                 print(f"  removed {f}")
-        print("Workspace cleaned. Screenshots/dots.png preserved.")
+        print("Workspace cleaned. screenshots/dots.png preserved.")
         return
     if not (WORKDIR / "screenshots" / "dots.png").exists():
         parser.error(f"No screenshots/dots.png in {WORKDIR}. Run `image-studio init` first.")
     if args.command == "run":
-        run("grid_detect.py")
-        print()
-        try:
-            resp = input("Proceed with alignment? (y/n) [y]: ").strip().lower()
-            if resp and resp != "y":
-                print("Aborted. Overlay saved — review screenshots/detected_overlay.png")
-                return
-        except (EOFError, KeyboardInterrupt):
-            print("\nAborted.")
-            return
-        run("prepare_targets.py")
-        run("align.py")
-        print()
-        try:
-            tolerance_px = tolerance(input("Alignment tolerance in px [5]: ").strip() or "5")
-        except (EOFError, KeyboardInterrupt):
-            raise SystemExit("Verification cancelled.")
-        except (ValueError, argparse.ArgumentTypeError) as error:
-            parser.error(str(error))
-        # Completion performs a fresh verification before moving any outlines.
-        run("complete_alignment.py", "--tolerance", str(tolerance_px))
+        align_grid(args.tolerance)
     elif args.command == "detect":
         run("grid_detect.py")
     elif args.command == "prepare":
         run("prepare_targets.py", *(["--resume"] if args.resume else []))
     elif args.command == "align":
-        run("align.py", "--targets", args.targets)
+        run("align.py", "--targets", args.targets, "--tolerance", str(args.tolerance))
     elif args.command in {"verify", "status"}:
-        run("verify_alignment.py", "--tolerance", str(getattr(args, "tolerance", 5)))
+        run("verify_alignment.py", "--tolerance", str(args.tolerance))
     elif args.command == "complete":
         run("complete_alignment.py", "--tolerance", str(args.tolerance))
 

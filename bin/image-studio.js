@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-const { existsSync } = require("fs");
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -37,7 +36,7 @@ function checked(command, args) {
 
 const args = [path.join(packageRoot, "src", "image_studio.py"), ...process.argv.slice(2)];
 // Workspace operations use only the standard library.
-if (["--help", "-h", "init", "clean"].includes(args[1])) {
+if (args.length === 1 || args.includes("--help") || args.includes("-h") || ["init", "clean"].includes(args[1])) {
   checked(systemPython, args);
 } else {
   const env = path.join(packageRoot, ".venv");
@@ -45,7 +44,7 @@ if (["--help", "-h", "init", "clean"].includes(args[1])) {
   const requirements = path.join(packageRoot, "requirements.txt");
   const fingerprint = currentVersion + ":" + require("crypto").createHash("sha256")
     .update(fs.readFileSync(requirements)).digest("hex");
-  if (!existsSync(venvPython) || !existsSync(stamp) || fs.readFileSync(stamp, "utf8") !== fingerprint) {
+  if (!fs.existsSync(venvPython) || !fs.existsSync(stamp) || fs.readFileSync(stamp, "utf8") !== fingerprint) {
     checked(systemPython, ["-m", "venv", env]);
     checked(venvPython, ["-m", "pip", "install", "-r", requirements]);
     fs.writeFileSync(stamp, fingerprint);

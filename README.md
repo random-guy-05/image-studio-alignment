@@ -40,7 +40,7 @@ The screenshot must not contain any blue outlines.
 image-studio run
 ```
 
-`run` executes every step in order and asks you three things: the grid size (default 10×24), whether to continue after you review the detection overlay, and the pixel tolerance for the final check (default 5).
+`run` executes every step in order and asks you three things: the grid size (default 10×24), whether to continue after you review the detection overlay, and the pixel tolerance (default 5). The same tolerance applies to the first drag, verification and repairs. Use `image-studio run --tolerance 2.5` to set it before detection.
 
 | Command | What it does |
 |---|---|
@@ -56,7 +56,7 @@ Press Ctrl+C to stop at any point. To continue after an interruption, run `image
 
 ## Checking a run
 
-Use `image-studio verify --tolerance 5` to inspect the current alignment without moving the pointer. `status` uses five pixels. Both commands return a nonzero exit status if targets are missing or misaligned. Use `image-studio complete --tolerance 5` to retry flagged pairs. Keep the original screenshot and review the overlay before allowing any movement.
+Use `image-studio verify --tolerance 5` to inspect the current alignment without moving the pointer. `align`, `verify`, `status` and `complete` accept `--tolerance` and default to five pixels. Both commands return a nonzero exit status if targets are missing or misaligned. Use `image-studio complete --tolerance 5` to retry flagged pairs. Keep the original screenshot and review the overlay before allowing any movement.
 
 ## Generated files
 
