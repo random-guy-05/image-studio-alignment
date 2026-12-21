@@ -1,6 +1,6 @@
 # ImageStudio Alignment
 
-Align the blue circles in ImageStudio with their dots. The program detects the grid from a screenshot, previews the matches and moves the mouse to drag each circle into place.
+Detect a grid of dots in a screenshot and drag the blue ImageStudio circles onto their targets.
 
 ## Install
 
@@ -11,48 +11,21 @@ npm install -g github:random-guy-05/image-studio-alignment
 image-studio init
 ```
 
-The first detection or alignment command creates a Python virtual environment inside the package and installs `requirements.txt`.
+The first run installs Python dependencies in a virtual environment. Set `IMAGE_STUDIO_PYTHON` to select an interpreter. On macOS, grant your terminal Accessibility and, if requested, Input Monitoring.
 
-On macOS, allow Accessibility (and Input Monitoring, if asked) for your terminal so pyautogui can move the mouse. On Windows, run the same commands from PowerShell.
+## Align the grid
 
-Set `IMAGE_STUDIO_PYTHON` to the path of a supported interpreter if you have several Python installations. Help, initialization and cleanup run without installing automation dependencies.
+1. Show the full grid on the primary display and hide the blue circles.
+2. Save an uncropped screenshot as `screenshots/dots.png`. Restore the circles.
+3. Run `image-studio run`. Confirm the grid size (default 10 × 24) and inspect the overlay before allowing the pointer to move.
 
-## Display and privacy
+Keep window position and scaling fixed. The screenshot and overlay stay on disk. Check them for identifying details before sharing.
 
-Use an uncropped screenshot of the primary display. Keep the window and display scaling fixed through verification. If either changes, capture a fresh screenshot and repeat detection and preparation. The alignment step checks all coordinates against the prepared window before moving the pointer.
+If the window moves or scaling changes, repeat the screenshot and detection steps. Press Ctrl+C to stop. Resume with `image-studio prepare --resume` followed by `image-studio align`.
 
-Preparation and verification process live desktop captures in memory. Your original screenshot and detection overlay remain in the workspace. Check both for identifying details before sharing them.
+## Check alignment
 
-## One-time setup
-
-1. Open the file in ImageStudio with the full grid visible.
-2. Hide the blue outline circles.
-3. Take a full-screen screenshot and save it as `screenshots/dots.png`.
-4. Show the blue outlines again.
-
-## Usage
-
-```bash
-image-studio run
-```
-
-The default grid is 10 × 24 with a five-pixel tolerance. Check the overlay before approving any movement. To change the tolerance for the entire run, use `image-studio run --tolerance 2.5`.
-
-| Command | What it does |
-|---|---|
-| `image-studio run` | Detect, prepare, align, verify and repair flagged pairs |
-| `image-studio detect` | Find the target dot positions in `screenshots/dots.png` |
-| `image-studio prepare [--resume]` | Find the blue outlines and pair each with a target |
-| `image-studio align` | Drag each outline to its target |
-| `image-studio verify` | Report alignment without moving anything |
-| `image-studio complete` | Repair only the outlines `verify` flagged |
-| `image-studio clean` | Delete generated files (keeps `screenshots/dots.png`) |
-
-Press Ctrl+C to stop at any point. To continue after an interruption, run `image-studio prepare --resume` and then `image-studio align`. Outlines that are already aligned are skipped.
-
-## Checking a run
-
-Run `image-studio verify` to inspect the current alignment without moving the mouse. Use `image-studio complete` to retry flagged pairs. If you set a custom tolerance, pass the same `--tolerance` value to both commands.
+`image-studio verify` reports errors without moving the pointer. `image-studio complete` retries flagged pairs. Both default to five pixels. Use the same `--tolerance` value for alignment and verification.
 
 ## Generated files
 
