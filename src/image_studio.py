@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 WORKDIR = Path.cwd()
+DEFAULT_TOLERANCE = 5
 
 
 def run(script, *args):
@@ -22,6 +23,10 @@ def tolerance(value):
     return pixels
 
 
+def add_tolerance(parser):
+    parser.add_argument("--tolerance", type=tolerance, default=DEFAULT_TOLERANCE)
+
+
 def align_grid(pixels):
     run("grid_detect.py")
     try:
@@ -30,7 +35,7 @@ def align_grid(pixels):
             print("Aborted. Review screenshots/detected_overlay.png")
             return
         if pixels is None:
-            pixels = tolerance(input("Alignment tolerance in px [5]: ").strip() or "5")
+            pixels = tolerance(input(f"Alignment tolerance in px [{DEFAULT_TOLERANCE}]: ").strip() or DEFAULT_TOLERANCE)
     except (EOFError, KeyboardInterrupt):
         raise SystemExit("Alignment cancelled.") from None
     except (ValueError, argparse.ArgumentTypeError) as error:
@@ -60,7 +65,7 @@ def main():
     verify = subparsers.add_parser("verify", aliases=["status"], help="Check every visible blue center")
     complete = subparsers.add_parser("complete", help="Retry misaligned outlines")
     for command in (align, verify, complete):
-        command.add_argument("--tolerance", type=tolerance, default=5)
+        add_tolerance(command)
 
     args = parser.parse_args()
     if args.command == "init":

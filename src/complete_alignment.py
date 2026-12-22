@@ -7,7 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from verify_alignment import verify
+from image_studio import add_tolerance
+from verify_alignment import exit_status, verify
 
 RESUME_TARGETS = "resume_targets.json"
 ALIGN_SCRIPT = str(Path(__file__).resolve().parent / "align.py")
@@ -15,7 +16,7 @@ ALIGN_SCRIPT = str(Path(__file__).resolve().parent / "align.py")
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--tolerance", type=float, default=5)
+    add_tolerance(parser)
     args = parser.parse_args()
     report = verify(args.tolerance)
     repairs = report["repairs"]
@@ -51,5 +52,4 @@ def main():
 
 
 if __name__ == "__main__":
-    result = main()
-    raise SystemExit(1 if result["misaligned_count"] or result["missing_count"] else 0)
+    raise SystemExit(exit_status(main()))

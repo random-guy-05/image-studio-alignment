@@ -36,6 +36,15 @@ class SafetyTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             align.check_targets(self.data)
 
+    def test_invalid_tolerance_stops_before_window_activation(self):
+        with patch.object(align, "activate_window") as activate, patch("sys.stderr"):
+            for value in ("nan", "inf", "-1"):
+                with patch.object(sys, "argv", ["align", "--tolerance", value]):
+                    with self.assertRaises(SystemExit) as error:
+                        align.main()
+                    self.assertEqual(error.exception.code, 2)
+            activate.assert_not_called()
+
     def test_unavailable_or_moved_window_never_moves_mouse(self):
         with patch.object(align, "activate_window"), patch.object(
             align, "get_largest_window", side_effect=[RuntimeError(), (1, 1, 500, 400)]

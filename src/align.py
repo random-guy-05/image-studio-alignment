@@ -7,6 +7,7 @@ import time
 
 import pyautogui
 
+from image_studio import add_tolerance
 from platform_utils import activate_window, get_largest_window
 
 # Eliminate pyautogui's default 0.1s pause between every call
@@ -71,7 +72,7 @@ def select_and_drag(dot, spot, rectangle):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--targets", default="targets.json")
-    parser.add_argument("--tolerance", type=float, default=5)
+    add_tolerance(parser)
     args = parser.parse_args()
     with open(args.targets) as f:
         data = json.load(f)

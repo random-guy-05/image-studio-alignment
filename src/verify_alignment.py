@@ -5,6 +5,7 @@ import json
 import math
 from itertools import combinations
 
+from image_studio import add_tolerance
 from outline_matching import grid_centers, match_centers
 from platform_utils import capture_fullscreen, check_capture, get_largest_window
 
@@ -43,7 +44,7 @@ def verify(tolerance=10):
         }
         matches.append(match)
         matched_targets.add(col)
-        if distance > tolerance:
+        if not match["aligned"]:
             repairs.append(match)
 
     missing = [
@@ -84,11 +85,12 @@ def verify(tolerance=10):
     return report
 
 
+def exit_status(report):
+    return int(bool(report["misaligned_count"] or report["missing_count"]))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--tolerance", type=float, default=5)
+    add_tolerance(parser)
     args = parser.parse_args()
-    result = verify(args.tolerance)
-    raise SystemExit(
-        0 if result["misaligned_count"] == 0 and result["missing_count"] == 0 else 1
-    )
+    raise SystemExit(exit_status(verify(args.tolerance)))
