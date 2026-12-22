@@ -1,10 +1,10 @@
 # ImageStudio Alignment
 
-Detect a grid of dots in a screenshot and drag the blue ImageStudio circles onto their targets.
+Align ImageStudio circles with a grid of dots.
 
 ## Install
 
-Requires Node.js and Python 3.11–3.13 (pyautogui does not support 3.14 yet).
+Use Node.js and Python 3.11–3.13.
 
 ```bash
 npm install -g github:random-guy-05/image-studio-alignment
@@ -19,23 +19,16 @@ The first run installs Python dependencies in a virtual environment. Set `IMAGE_
 2. Save an uncropped screenshot as `screenshots/dots.png`. Restore the circles.
 3. Run `image-studio run`. Confirm the grid size (default 10 × 24) and inspect the overlay before allowing the pointer to move.
 
-Keep window position and scaling fixed. The screenshot and overlay stay on disk. Check them for identifying details before sharing.
+If the window moves or scaling changes, retake the screenshot and rerun detection. Check local screenshots for identifying details before sharing.
 
-If the window moves or scaling changes, repeat the screenshot and detection steps. Press Ctrl+C to stop. Resume with `image-studio prepare --resume` followed by `image-studio align`.
+Press Ctrl+C to stop. Resume with `image-studio prepare --resume` then `image-studio align`.
 
 ## Check alignment
 
-`image-studio verify` reports errors without moving the pointer. `image-studio complete` retries flagged pairs. Both default to five pixels. Use the same `--tolerance` value for alignment and verification.
+`image-studio verify` checks without moving the pointer. `image-studio complete` retries flagged pairs. Use the same `--tolerance` throughout (default 5 pixels).
 
-## Generated files
-
-| File | Contents |
-|---|---|
-| `screenshots/detected_overlay.png` | Detected targets drawn over the screenshot. Check it before aligning. |
-| `predicted_positions.json` | All target coordinates |
-| `targets.json` | Current outline-to-target pairs |
-| `verification.json` | Aligned, misaligned, missing and overlapping outlines |
+`screenshots/detected_overlay.png` shows the grid. `predicted_positions.json` holds target coordinates, `targets.json` the current pairs and `verification.json` the alignment results.
 
 ## Tests
 
-With NumPy, SciPy and OpenCV installed, run `python3 -m unittest discover -s tests` to check the CLI, grid detection and pointer safeguards without controlling the mouse.
+With NumPy, SciPy and OpenCV installed, `python3 -m unittest discover -s tests` runs without moving the mouse.
