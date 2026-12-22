@@ -32,7 +32,6 @@ def find_grid_bounds(hsv, scale_x=1, scale_y=1, margin=0):
 
     centers = np.array([np.mean(points, axis=0) for points in clusters.values()])
     centers /= [scale_x, scale_y]
-    # The original screen pass truncates, the full-resolution fallback rounds.
     convert = int if margin else round
     left, top = map(convert, centers.min(axis=0))
     right, bottom = map(convert, centers.max(axis=0))

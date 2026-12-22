@@ -9,7 +9,6 @@ const venvDir = process.platform === "win32"
   : path.join(packageRoot, ".venv", "bin");
 const venvPython = path.join(venvDir, process.platform === "win32" ? "python.exe" : "python");
 
-// Resolve a supported interpreter before touching an existing environment.
 const candidates = process.env.IMAGE_STUDIO_PYTHON
   ? [process.env.IMAGE_STUDIO_PYTHON]
   : ["python3.13", "python3.12", "python3.11", "python3", "python"];
@@ -35,7 +34,6 @@ function checked(command, args) {
 }
 
 const args = [path.join(packageRoot, "src", "image_studio.py"), ...process.argv.slice(2)];
-// Workspace operations use only the standard library.
 if (args.length === 1 || args.includes("--help") || args.includes("-h") || ["init", "clean"].includes(args[1])) {
   checked(systemPython, args);
 } else {

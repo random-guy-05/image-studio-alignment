@@ -10,8 +10,6 @@ import pyautogui
 from image_studio import add_tolerance
 from platform_utils import activate_window, get_largest_window
 
-# Eliminate pyautogui's default 0.1s pause between every call
-# (would otherwise make each drag take 6+s on a 60-step drag)
 pyautogui.PAUSE = 0
 pyautogui.FAILSAFE = True
 pyautogui.MINIMUM_DURATION = 0

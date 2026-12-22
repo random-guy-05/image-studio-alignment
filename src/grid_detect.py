@@ -59,7 +59,6 @@ if circles is not None:
         pseudo_area = int(round(math.pi * rr * rr))
         raw_blobs.append((cx, cy, pseudo_area, rr, int(hsv[cy, cx, 2])))
 
-# Deduplicate nearby detections: keep the darker-center one.
 raw_blobs.sort(key=lambda b: (b[4], -b[3]))
 dedup = []
 for cx, cy, area, rr, center_v in raw_blobs:
@@ -70,9 +69,6 @@ for cx, cy, area, rr, center_v in raw_blobs:
 blobs = [(b[0], b[1], b[2]) for b in dedup]
 print(f"Hough blobs inside rectangle (strict): {len(blobs)}")
 
-# Fully black dots have a more reliable center in their connected pixel mass
-# than in a circle fit. Only recenter compact black components; pale dots and
-# large/ambiguous dark regions are left unchanged.
 black_mask = cv2.inRange(hsv, np.array((0, 0, 0)), np.array((180, 50, 100)))
 black_mask[:rect_top, :] = 0
 black_mask[rect_bot:, :] = 0
@@ -80,7 +76,7 @@ black_mask[:, :rect_left] = 0
 black_mask[:, rect_right:] = 0
 black_count, black_labels, black_stats, black_centers = cv2.connectedComponentsWithStats(black_mask, 8)
 black_components = []
-black_est_spacing = (rect_bot - rect_top) / 10  # rough before prompt
+black_est_spacing = (rect_bot - rect_top) / 10
 black_size_limit = max(15, round(black_est_spacing * 0.7))
 for component in range(1, black_count):
     bx, by, bw, bh, area = black_stats[component]
@@ -101,7 +97,6 @@ for cx, cy, area in blobs:
         bx, by, _, black_area = min(
             candidates, key=lambda component: math.hypot(component[0] - cx, component[1] - cy)
         )
-        # Refine: weighted centroid of darkest pixels around the component center.
         r = max(3, round(black_est_spacing * 0.15))
         y0, y1 = max(0, int(by) - r), min(img.shape[0], int(by) + r + 1)
         x0, x1 = max(0, int(bx) - r), min(img.shape[1], int(bx) + r + 1)
@@ -163,7 +158,6 @@ if len(row_y) > ROW_COUNT:
 print(f"\nRows: {row_y}")
 print(f"Row gaps: {[row_y[i + 1] - row_y[i] for i in range(len(row_y) - 1)]}")
 
-# Reject Hough candidates that do not land near the first structural model.
 initial_model = fit_grid(blobs, row_y, column_x)
 anchor_distances = np.array(
     [min(math.hypot(b[0] - x, b[1] - y) for x, y in initial_model) for b in blobs]
@@ -185,8 +179,6 @@ predicted = fit_grid(blobs, row_y, column_x)
 modeled = predicted
 predicted = list(modeled)
 
-# Correct only from retained Hough centers. A dark-pixel search is not allowed
-# to move a prediction onto an unrelated nearby blot or artifact.
 candidate_matches = sorted(
     (
         math.hypot(px - bx, py - by),
@@ -207,7 +199,6 @@ for _, position_index, anchor_index in candidate_matches:
     used_positions.add(position_index)
     used_anchors.add(anchor_index)
 
-# Keep the fitted position for faint spots where a centroid would follow noise.
 refine_radius = max(6, round(6 * max(1.0, W / 1920)))
 anchor_strengths = []
 for bx, by, _ in blobs:
@@ -260,7 +251,6 @@ with open("predicted_positions.json", "w") as f:
     )
 print("Saved: predicted_positions.json")
 
-# Overlay only centers on the plain blot screenshot.
 img_out = full_img.copy()
 for x, y in predicted:
     cv2.circle(img_out, (round(x * scale_x), round(y * scale_y)), round(5 * scale_x), (0, 255, 0), 2)

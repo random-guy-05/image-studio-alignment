@@ -14,7 +14,6 @@ def fit_grid(anchors, row_y, column_x):
             slopes.append(line[0])
         rows.append((cy, points, line))
 
-    # Sparse rows inherit the tilt of the better sampled rows.
     default_slope = float(np.median(slopes)) if slopes else 0.0
     positions = []
     for cy, points, line in rows:
