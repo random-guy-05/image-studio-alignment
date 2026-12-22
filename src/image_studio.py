@@ -12,8 +12,7 @@ DEFAULT_TOLERANCE = 5
 
 
 def run(script, *args):
-    command = [sys.executable, str(ROOT / script), *args]
-    subprocess.run(command, cwd=WORKDIR, check=True)
+    subprocess.run([sys.executable, str(ROOT / script), *args], cwd=WORKDIR, check=True)
 
 
 def tolerance(value):
@@ -21,10 +20,6 @@ def tolerance(value):
     if not math.isfinite(pixels) or pixels < 0:
         raise argparse.ArgumentTypeError("Use a finite, nonnegative pixel tolerance.")
     return pixels
-
-
-def add_tolerance(parser):
-    parser.add_argument("--tolerance", type=tolerance, default=DEFAULT_TOLERANCE)
 
 
 def align_grid(pixels):
@@ -65,7 +60,7 @@ def main():
     verify = subparsers.add_parser("verify", aliases=["status"], help="Check every visible blue center")
     complete = subparsers.add_parser("complete", help="Retry misaligned outlines")
     for command in (align, verify, complete):
-        add_tolerance(command)
+        command.add_argument("--tolerance", type=tolerance, default=DEFAULT_TOLERANCE)
 
     args = parser.parse_args()
     if args.command == "init":
