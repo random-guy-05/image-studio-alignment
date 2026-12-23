@@ -22,6 +22,10 @@ def tolerance(value):
     return pixels
 
 
+def add_tolerance(parser):
+    parser.add_argument("--tolerance", type=tolerance, default=DEFAULT_TOLERANCE)
+
+
 def align_grid(pixels):
     run("grid_detect.py")
     try:
@@ -60,7 +64,7 @@ def main():
     verify = subparsers.add_parser("verify", aliases=["status"], help="Check every visible blue center")
     complete = subparsers.add_parser("complete", help="Retry misaligned outlines")
     for command in (align, verify, complete):
-        command.add_argument("--tolerance", type=tolerance, default=DEFAULT_TOLERANCE)
+        add_tolerance(command)
 
     args = parser.parse_args()
     if args.command == "init":
