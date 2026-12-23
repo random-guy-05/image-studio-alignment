@@ -3,15 +3,11 @@
 
 import argparse
 import json
-import subprocess
-import sys
-from pathlib import Path
 
-from image_studio import add_tolerance
+from image_studio import add_tolerance, run
 from verify_alignment import exit_status, verify
 
 RESUME_TARGETS = "resume_targets.json"
-ALIGN_SCRIPT = str(Path(__file__).resolve().parent / "align.py")
 
 
 def main():
@@ -37,17 +33,7 @@ def main():
     with open(RESUME_TARGETS, "w") as f:
         json.dump(output, f, indent=2)
     print(f"Repairing {len(repairs)} centers")
-    subprocess.run(
-        [
-            sys.executable,
-            ALIGN_SCRIPT,
-            "--targets",
-            RESUME_TARGETS,
-            "--tolerance",
-            str(args.tolerance),
-        ],
-        check=True,
-    )
+    run("align.py", "--targets", RESUME_TARGETS, "--tolerance", str(args.tolerance))
     return verify(args.tolerance)
 
 

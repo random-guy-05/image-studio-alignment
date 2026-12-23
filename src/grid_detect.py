@@ -29,12 +29,15 @@ print(
     f"Rectangle: x=[{rect_left},{rect_right}]  y=[{rect_top},{rect_bot}]  ({rect_right - rect_left}x{rect_bot - rect_top})"
 )
 
-data_mask = cv2.inRange(hsv, np.array((0, 0, 0)), np.array((180, 50, 215)))
-data_mask[:rect_top, :] = 0
-data_mask[rect_bot:, :] = 0
-data_mask[:, :rect_left] = 0
-data_mask[:, rect_right:] = 0
 
+def dark_mask(max_value):
+    mask = np.zeros((H, W), dtype=np.uint8)
+    region = np.s_[rect_top:rect_bot, rect_left:rect_right]
+    mask[region] = cv2.inRange(hsv[region], (0, 0, 0), (180, 50, max_value))
+    return mask
+
+
+data_mask = dark_mask(215)
 blurred = cv2.GaussianBlur(data_mask, (5, 5), 1)
 circles = cv2.HoughCircles(
     blurred,
@@ -56,45 +59,33 @@ if circles is not None:
         if rr <= 0:
             continue
 
-        pseudo_area = int(round(math.pi * rr * rr))
-        raw_blobs.append((cx, cy, pseudo_area, rr, int(hsv[cy, cx, 2])))
+        raw_blobs.append((cx, cy, rr, int(hsv[cy, cx, 2])))
 
-raw_blobs.sort(key=lambda b: (b[4], -b[3]))
-dedup = []
-for cx, cy, area, rr, center_v in raw_blobs:
-    if any(abs(cx - ex) <= 4 and abs(cy - ey) <= 4 for ex, ey, _, _, _ in dedup):
-        continue
-    dedup.append((cx, cy, area, rr, center_v))
-
-blobs = [(b[0], b[1], b[2]) for b in dedup]
+blobs = []
+for cx, cy, _, _ in sorted(raw_blobs, key=lambda b: (b[3], -b[2])):
+    if not any(abs(cx - x) <= 4 and abs(cy - y) <= 4 for x, y in blobs):
+        blobs.append((cx, cy))
 print(f"Hough blobs inside rectangle (strict): {len(blobs)}")
 
-black_mask = cv2.inRange(hsv, np.array((0, 0, 0)), np.array((180, 50, 100)))
-black_mask[:rect_top, :] = 0
-black_mask[rect_bot:, :] = 0
-black_mask[:, :rect_left] = 0
-black_mask[:, rect_right:] = 0
-black_count, black_labels, black_stats, black_centers = cv2.connectedComponentsWithStats(black_mask, 8)
-black_components = []
 black_est_spacing = (rect_bot - rect_top) / 10
 black_size_limit = max(15, round(black_est_spacing * 0.7))
-for component in range(1, black_count):
-    bx, by, bw, bh, area = black_stats[component]
-    cx, cy = black_centers[component]
-    if area >= 5 and bw <= black_size_limit and bh <= black_size_limit:
-        black_components.append((cx, cy, component, area))
+_, _, stats, centers = cv2.connectedComponentsWithStats(dark_mask(100), 8)
+black_components = [
+    center for center, (_, _, width, height, area) in zip(centers[1:], stats[1:])
+    if area >= 5 and max(width, height) <= black_size_limit
+]
 
 black_refined = 0
 refined_blobs = []
 black_search = max(12, round(black_est_spacing * 0.45))
-for cx, cy, area in blobs:
+for cx, cy in blobs:
     candidates = [
         component
         for component in black_components
         if math.hypot(component[0] - cx, component[1] - cy) <= black_search
     ]
     if candidates:
-        bx, by, _, black_area = min(
+        bx, by = min(
             candidates, key=lambda component: math.hypot(component[0] - cx, component[1] - cy)
         )
         r = max(3, round(black_est_spacing * 0.15))
@@ -106,10 +97,10 @@ for cx, cy, area in blobs:
             cy_grid, cx_grid = np.mgrid[y0:y1, x0:x1]
             by = (cy_grid * patch).sum() / total
             bx = (cx_grid * patch).sum() / total
-        refined_blobs.append((round(bx), round(by), max(area, black_area)))
+        refined_blobs.append((round(bx), round(by)))
         black_refined += 1
     else:
-        refined_blobs.append((cx, cy, area))
+        refined_blobs.append((cx, cy))
 blobs = refined_blobs
 print(f"Black-component center corrections: {black_refined}")
 
@@ -176,17 +167,14 @@ print(
 
 predicted = fit_grid(blobs, row_y, column_x)
 
-modeled = predicted
-predicted = list(modeled)
-
 candidate_matches = sorted(
     (
         math.hypot(px - bx, py - by),
         position_index,
         anchor_index,
     )
-    for position_index, (px, py) in enumerate(modeled)
-    for anchor_index, (bx, by, _) in enumerate(blobs)
+    for position_index, (px, py) in enumerate(predicted)
+    for anchor_index, (bx, by) in enumerate(blobs)
     if math.hypot(px - bx, py - by) <= anchor_cutoff
 )
 used_positions = set()
@@ -194,14 +182,13 @@ used_anchors = set()
 for _, position_index, anchor_index in candidate_matches:
     if position_index in used_positions or anchor_index in used_anchors:
         continue
-    bx, by, _ = blobs[anchor_index]
-    predicted[position_index] = (bx, by)
+    predicted[position_index] = blobs[anchor_index]
     used_positions.add(position_index)
     used_anchors.add(anchor_index)
 
 refine_radius = max(6, round(6 * max(1.0, W / 1920)))
 anchor_strengths = []
-for bx, by, _ in blobs:
+for bx, by in blobs:
     patch = darkness[
         max(0, by - refine_radius) : min(H, by + refine_radius + 1),
         max(0, bx - refine_radius) : min(W, bx + refine_radius + 1),
@@ -254,7 +241,7 @@ print("Saved: predicted_positions.json")
 img_out = full_img.copy()
 for x, y in predicted:
     cv2.circle(img_out, (round(x * scale_x), round(y * scale_y)), round(5 * scale_x), (0, 255, 0), 2)
-for x, y, _ in blobs:
+for x, y in blobs:
     center = (round(x * scale_x), round(y * scale_y))
     cv2.circle(img_out, center, round(9 * scale_x), (0, 0, 255), 2)
     cv2.drawMarker(img_out, center, (0, 255, 255), cv2.MARKER_CROSS, round(12 * scale_x), 2)

@@ -9,6 +9,18 @@ import time
 import pyautogui
 
 
+def _largest_windows_match(title):
+    import pygetwindow
+
+    windows = [
+        w for w in pygetwindow.getAllWindows()
+        if title.lower() in w.title.lower() and w.width and w.height
+    ]
+    if not windows:
+        raise RuntimeError(f"Could not find an {title} window")
+    return max(windows, key=lambda w: w.width * w.height)
+
+
 def get_largest_window(title=None):
     title = title or os.environ.get("IMAGESTUDIO_WINDOW_TITLE", "ImageStudio")
     system = platform.system()
@@ -38,20 +50,8 @@ def get_largest_window(title=None):
             if w and h:
                 windows.append((x, y, w, h, w * h))
     elif system == "Windows":
-        import pygetwindow
-
-        windows = []
-        for window in pygetwindow.getAllWindows():
-            if title.lower() in window.title.lower() and window.width and window.height:
-                windows.append(
-                    (
-                        window.left,
-                        window.top,
-                        window.width,
-                        window.height,
-                        window.width * window.height,
-                    )
-                )
+        window = _largest_windows_match(title)
+        return window.left, window.top, window.width, window.height
     else:
         raise RuntimeError("Window checks require macOS or Windows")
     if not windows:
@@ -67,16 +67,7 @@ def activate_window(title=None):
             check=True,
         )
     elif platform.system() == "Windows":
-        import pygetwindow
-
-        windows = [
-            window
-            for window in pygetwindow.getAllWindows()
-            if title.lower() in window.title.lower() and window.width and window.height
-        ]
-        if not windows:
-            raise RuntimeError(f"Could not find an {title} window")
-        max(windows, key=lambda w: w.width * w.height).activate()
+        _largest_windows_match(title).activate()
     time.sleep(0.4)
 
 
